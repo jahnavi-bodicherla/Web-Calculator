@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CALC — Retro Futuristic Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── CSS Variables ─────────────────────────────────────────── */
+    :root {
+      --bg:        #0a0a0f;
+      --panel:     #111118;
+      --surface:   #1a1a24;
+      --surface2:  #22222f;
+      --border:    #2a2a3a;
+      --amber:     #f5a623;
+      --amber-dim: #a96e10;
+      --amber-glow:#f5a62340;
+      --red:       #e05252;
+      --green:     #52c97a;
+      --blue:      #5289e0;
+      --text:      #f0e8d0;
+      --text-dim:  #7a7060;
+      --display-bg:#080810;
+      --btn-h:     64px;
+      --btn-r:     8px;
+      --shadow-up: 0 -2px 0 #ffffff10, 0 4px 0 #00000060;
+      --transition: 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    [data-theme="light"] {
+      --bg:        #e8e0d0;
+      --panel:     #d8d0c0;
+      --surface:   #ccc4b4;
+      --surface2:  #bbb3a3;
+      --border:    #a89880;
+      --amber:     #c07010;
+      --amber-dim: #8a5008;
+      --amber-glow:#c0701030;
+      --text:      #201808;
+      --text-dim:  #806850;
+      --display-bg:#f5f0e8;
+      --shadow-up: 0 -2px 0 #ffffff80, 0 4px 0 #00000030;
+    }
+
+    /* ─── Reset ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ─── Body ──────────────────────────────────────────────────── */
+    body {
+      min-height: 100dvh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text);
+      transition: background 0.4s, color 0.4s;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        #00000018 3px,
+        #00000018 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ─── Top Bar ───────────────────────────────────────────────── */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 380px;
+      margin-bottom: 12px;
+    }
+    .logo {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 5px;
+      color: var(--amber);
+      text-shadow: 0 0 12px var(--amber);
+    }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-dim);
+      width: 32px; height: 32px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      transition: color var(--transition), border-color var(--transition), background var(--transition);
+    }
+    .icon-btn:hover { color: var(--amber); border-color: var(--amber-dim); background: var(--surface2); }
+    .icon-btn.active { color: var(--amber); border-color: var(--amber); }
+
+    /* ─── Calculator Shell ──────────────────────────────────────── */
+    .calc-shell {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow:
+        0 0 0 1px #ffffff08 inset,
+        0 32px 80px #00000080,
+        0 0 60px var(--amber-glow);
+      transition: box-shadow 0.4s;
+    }
+
+    /* ─── Display ───────────────────────────────────────────────── */
+    .display {
+      background: var(--display-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px 14px;
+      margin-bottom: 16px;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+      overflow: hidden;
+    }
+    .display::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--amber-dim), transparent);
+      opacity: 0.5;
+    }
+
+    .display-history {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-align: right;
+      min-height: 18px;
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .display-expr {
+      text-align: right;
+      font-size: 28px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'Share Tech Mono', monospace;
+      letter-spacing: 1px;
+      transition: font-size 0.15s;
+      min-height: 38px;
+      line-height: 1.3;
+    }
+    .display-expr.long { font-size: 20px; }
+    .display-expr.very-long { font-size: 15px; }
+
+    .display-error {
+      position: absolute;
+      inset: 0;
+      background: var(--display-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: var(--red);
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 2px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .display-error.show { opacity: 1; pointer-events: auto; }
+
+    /* Cursor blink */
+    .cursor {
+      display: inline-block;
+      width: 2px; height: 1em;
+      background: var(--amber);
+      vertical-align: text-bottom;
+      animation: blink 1s step-end infinite;
+      margin-left: 2px;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ─── History Panel ─────────────────────────────────────────── */
+    .history-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1);
+      margin-bottom: 0;
+    }
+    .history-panel.open {
+      max-height: 220px;
+      margin-bottom: 14px;
+    }
+    .history-inner {
+      background: var(--display-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .history-inner::-webkit-scrollbar { width: 4px; }
+    .history-inner::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .history-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .history-clear {
+      background: none; border: none;
+      color: var(--red); font-size: 10px;
+      font-family: 'Share Tech Mono', monospace;
+      cursor: pointer; letter-spacing: 1px;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+    .history-clear:hover { opacity: 1; }
+    .history-item {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 0;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-item:hover { color: var(--amber); }
+    .history-item .h-expr { font-size: 11px; color: var(--text-dim); }
+    .history-item .h-result { font-size: 14px; text-align: right; }
+    .history-empty {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 12px 0;
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 2px;
+    }
+
+    /* ─── Memory Bar ────────────────────────────────────────────── */
+    .memory-bar {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .mem-btn {
+      flex: 1;
+      height: 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-dim);
+      font-size: 10px;
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: color var(--transition), border-color var(--transition), background var(--transition);
+    }
+    .mem-btn:hover { color: var(--amber); border-color: var(--amber-dim); }
+    .mem-btn:active { background: var(--surface2); transform: translateY(1px); }
+    .mem-btn.has-value { color: var(--amber); }
+
+    /* ─── Button Grid ───────────────────────────────────────────── */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    /* ─── Button Base ───────────────────────────────────────────── */
+    .btn {
+      height: var(--btn-h);
+      border: none;
+      border-radius: var(--btn-r);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 18px;
+      cursor: pointer;
+      position: relative;
+      transition:
+        transform var(--transition),
+        box-shadow var(--transition),
+        background var(--transition);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      outline: none;
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* pressed effect */
+    .btn:active, .btn.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #00000060 !important;
+    }
+
+    /* ─── Button Types ──────────────────────────────────────────── */
+    .btn-num {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-up);
+      border: 1px solid var(--border);
+    }
+    .btn-num:hover { background: var(--surface2); border-color: #3a3a50; }
+
+    .btn-op {
+      background: var(--surface2);
+      color: var(--amber);
+      box-shadow: var(--shadow-up);
+      border: 1px solid var(--amber-dim);
+      font-size: 20px;
+    }
+    .btn-op:hover { background: #2a2a3e; border-color: var(--amber); }
+
+    .btn-util {
+      background: #1e1e2a;
+      color: var(--text-dim);
+      box-shadow: var(--shadow-up);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 1px;
+    }
+    .btn-util:hover { color: var(--text); border-color: #3a3a50; }
+
+    .btn-eq {
+      background: var(--amber);
+      color: #000;
+      box-shadow: 0 -2px 0 #ffffff30, 0 4px 0 #a96e10;
+      border: none;
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .btn-eq:hover { background: #f7b840; }
+    .btn-eq:active { box-shadow: 0 1px 0 #a96e10 !important; }
+
+    .btn-clear {
+      background: #2a1212;
+      color: var(--red);
+      box-shadow: var(--shadow-up);
+      border: 1px solid #4a2020;
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+    .btn-clear:hover { background: #341818; border-color: #6a3030; }
+
+    .btn-del {
+      background: #121a2a;
+      color: var(--blue);
+      box-shadow: var(--shadow-up);
+      border: 1px solid #202840;
+      font-size: 20px;
+    }
+    .btn-del:hover { background: #161e34; border-color: #304060; }
+
+    .btn-paren {
+      background: #12201a;
+      color: var(--green);
+      box-shadow: var(--shadow-up);
+      border: 1px solid #204030;
+      font-size: 15px;
+    }
+    .btn-paren:hover { background: #162818; border-color: #306050; }
+
+    .btn-zero { grid-column: span 1; }
+
+    /* span-2 for zero button on last row */
+    .btn-wide { grid-column: span 2; }
+
+    /* ─── Error Shake ───────────────────────────────────────────── */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+    .shake { animation: shake 0.35s ease; }
+
+    /* ─── Sci Panel ─────────────────────────────────────────────── */
+    .sci-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+    .sci-panel.open {
+      max-height: 100px;
+      margin-bottom: 10px;
+    }
+    .sci-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .btn-sci {
+      height: 42px;
+      font-size: 11px;
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 0.5px;
+      background: #12121e;
+      color: #8888aa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color var(--transition), border-color var(--transition), background var(--transition);
+    }
+    .btn-sci:hover { color: var(--amber); border-color: var(--amber-dim); background: var(--surface); }
+    .btn-sci:active { transform: translateY(1px); }
+
+    /* ─── Footer ────────────────────────────────────────────────── */
+    .footer {
+      margin-top: 14px;
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      font-family: 'Orbitron', monospace;
+      text-align: center;
+      opacity: 0.5;
+    }
+
+    /* ─── Responsive ────────────────────────────────────────────── */
+    @media (max-width: 420px) {
+      :root { --btn-h: 56px; }
+      .calc-shell { padding: 12px; border-radius: 16px; }
+      .btn { font-size: 16px; }
+      .display-expr { font-size: 24px; }
+    }
+    @media (max-width: 320px) {
+      :root { --btn-h: 48px; }
+      .btn-grid { gap: 5px; }
+      .display-expr { font-size: 20px; }
+    }
+    @media (min-width: 600px) {
+      :root { --btn-h: 70px; }
+      .calc-shell { max-width: 420px; }
+      .top-bar { max-width: 420px; }
+      .btn { font-size: 20px; }
+      .display-expr { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span class="logo">CALC</span>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnSci" title="Scientific Mode" aria-label="Toggle scientific mode">∫</button>
+      <button class="icon-btn" id="btnHist" title="History" aria-label="Toggle history">⏱</button>
+      <button class="icon-btn" id="btnTheme" title="Toggle Theme" aria-label="Toggle theme">◑</button>
+    </div>
+  </div>
+
+  <!-- Calculator Shell -->
+  <div class="calc-shell" role="main" aria-label="Calculator">
+
+    <!-- Display -->
+    <div class="display" aria-live="polite" aria-atomic="true">
+      <div class="display-history" id="dispHistory" aria-label="Previous expression"></div>
+      <div class="display-expr" id="dispExpr" aria-label="Current expression">
+        0<span class="cursor" aria-hidden="true"></span>
+      </div>
+      <div class="display-error" id="dispError" role="alert"></div>
+    </div>
+
+    <!-- History Panel -->
+    <div class="history-panel" id="historyPanel" aria-expanded="false">
+      <div class="history-inner">
+        <div class="history-title">
+          <span>HISTORY</span>
+          <button class="history-clear" id="histClear" aria-label="Clear history">CLEAR</button>
+        </div>
+        <div id="histList"></div>
+      </div>
+    </div>
+
+    <!-- Scientific Panel -->
+    <div class="sci-panel" id="sciPanel">
+      <div class="sci-grid">
+        <button class="btn-sci" data-sci="sqrt" aria-label="Square root">√x</button>
+        <button class="btn-sci" data-sci="sq" aria-label="Square">x²</button>
+        <button class="btn-sci" data-sci="cube" aria-label="Cube">x³</button>
+        <button class="btn-sci" data-sci="inv" aria-label="Inverse">1/x</button>
+        <button class="btn-sci" data-sci="sin" aria-label="Sine">sin</button>
+        <button class="btn-sci" data-sci="cos" aria-label="Cosine">cos</button>
+        <button class="btn-sci" data-sci="tan" aria-label="Tangent">tan</button>
+        <button class="btn-sci" data-sci="log" aria-label="Logarithm">log</button>
+      </div>
+    </div>
+
+    <!-- Memory Bar -->
+    <div class="memory-bar" role="group" aria-label="Memory functions">
+      <button class="mem-btn" id="memMC" aria-label="Memory clear">MC</button>
+      <button class="mem-btn" id="memMR" aria-label="Memory recall">MR</button>
+      <button class="mem-btn" id="memMplus" aria-label="Memory add">M+</button>
+      <button class="mem-btn" id="memMminus" aria-label="Memory subtract">M−</button>
+    </div>
+
+    <!-- Button Grid -->
+    <div class="btn-grid" role="group" aria-label="Calculator buttons">
+
+      <!-- Row 1 -->
+      <button class="btn btn-util" data-action="clear" aria-label="All Clear">AC</button>
+      <button class="btn btn-paren" data-action="paren" aria-label="Toggle parenthesis">(  )</button>
+      <button class="btn btn-util" data-action="percent" aria-label="Percent">%</button>
+      <button class="btn btn-op"   data-action="op" data-val="÷" aria-label="Divide">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn btn-num" data-action="num" data-val="7" aria-label="7">7</button>
+      <button class="btn btn-num" data-action="num" data-val="8" aria-label="8">8</button>
+      <button class="btn btn-num" data-action="num" data-val="9" aria-label="9">9</button>
+      <button class="btn btn-op"  data-action="op" data-val="×" aria-label="Multiply">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn btn-num" data-action="num" data-val="4" aria-label="4">4</button>
+      <button class="btn btn-num" data-action="num" data-val="5" aria-label="5">5</button>
+      <button class="btn btn-num" data-action="num" data-val="6" aria-label="6">6</button>
+      <button class="btn btn-op"  data-action="op" data-val="−" aria-label="Subtract">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn btn-num" data-action="num" data-val="1" aria-label="1">1</button>
+      <button class="btn btn-num" data-action="num" data-val="2" aria-label="2">2</button>
+      <button class="btn btn-num" data-action="num" data-val="3" aria-label="3">3</button>
+      <button class="btn btn-op"  data-action="op" data-val="+" aria-label="Add">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn btn-util" data-action="toggle" aria-label="Toggle sign">+/−</button>
+      <button class="btn btn-num"  data-action="num" data-val="0" aria-label="0">0</button>
+      <button class="btn btn-num"  data-action="decimal" aria-label="Decimal point">.</button>
+      <button class="btn btn-eq"   data-action="equals" aria-label="Equals">=</button>
+
+    </div>
+
+    <!-- Delete button row (separate, below grid) -->
+    <div style="margin-top:8px;">
+      <button class="btn btn-del" style="width:100%;height:42px;font-size:16px;font-family:'Orbitron',monospace;letter-spacing:2px;"
+        data-action="delete" aria-label="Delete last character">⌫ DEL</button>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">KEYBOARD SUPPORTED · ESC=CLEAR · ENTER=EQUALS</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────
+const state = {
+  expr: '',
+  history: JSON.parse(localStorage.getItem('calc_history') || '[]'),
+  memory: parseFloat(localStorage.getItem('calc_memory') || '0') || 0,
+  theme: localStorage.getItem('calc_theme') || 'dark',
+  sciOpen: false,
+  histOpen: false,
+  justEvaluated: false,
+  openParens: 0,
+};
+
+// ─── DOM Refs ────────────────────────────────────────────────────
+const dispExpr    = document.getElementById('dispExpr');
+const dispHistory = document.getElementById('dispHistory');
+const dispError   = document.getElementById('dispError');
+const historyPanel = document.getElementById('historyPanel');
+const histList    = document.getElementById('histList');
+const sciPanel    = document.getElementById('sciPanel');
+const btnSci      = document.getElementById('btnSci');
+const btnHist     = document.getElementById('btnHist');
+const btnTheme    = document.getElementById('btnTheme');
+const memMC       = document.getElementById('memMC');
+const memMR       = document.getElementById('memMR');
+const memMplus    = document.getElementById('memMplus');
+const memMminus   = document.getElementById('memMminus');
+
+// ─── Init ────────────────────────────────────────────────────────
+(function init() {
+  applyTheme(state.theme);
+  updateMemBtn();
+  renderHistory();
+  updateDisplay();
+})();
+
+// ─── Display ─────────────────────────────────────────────────────
+function updateDisplay() {
+  const expr = state.expr || '0';
+  const len  = expr.length;
+
+  dispExpr.innerHTML = formatExpr(expr) + '<span class="cursor" aria-hidden="true"></span>';
+
+  dispExpr.classList.remove('long', 'very-long');
+  if (len > 18) dispExpr.classList.add('very-long');
+  else if (len > 12) dispExpr.classList.add('long');
+}
+
+function formatExpr(s) {
+  return s
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\+/g, '<span style="color:var(--amber)">+</span>')
+    .replace(/−/g, '<span style="color:var(--amber)">−</span>')
+    .replace(/×/g, '<span style="color:var(--amber)">×</span>')
+    .replace(/÷/g, '<span style="color:var(--amber)">÷</span>')
+    .replace(/\(/g, '<span style="color:var(--green)">(</span>')
+    .replace(/\)/g, '<span style="color:var(--green)">)</span>')
+    .replace(/\%/g, '<span style="color:var(--blue)">%</span>');
+}
+
+function showError(msg) {
+  dispError.textContent = msg;
+  dispError.classList.add('show');
+  dispExpr.closest('.display').classList.add('shake');
+  setTimeout(() => {
+    dispExpr.closest('.display').classList.remove('shake');
+  }, 400);
+  setTimeout(() => {
+    dispError.classList.remove('show');
+  }, 2000);
+}
+
+// ─── Input Helpers ───────────────────────────────────────────────
+const OPERATORS = ['+','−','×','÷'];
+const isOp  = (c) => OPERATORS.includes(c);
+const last  = (s) => s[s.length - 1];
+
+function appendInput(val) {
+  if (state.justEvaluated && !isOp(val) && val !== ')') {
+    state.expr = '';
+    state.justEvaluated = false;
+  } else if (state.justEvaluated && isOp(val)) {
+    state.justEvaluated = false;
+    // keep last result, append op
+  } else {
+    state.justEvaluated = false;
+  }
+  state.expr += val;
+  updateDisplay();
+}
+
+function clearDisplay() {
+  state.expr = '';
+  state.openParens = 0;
+  state.justEvaluated = false;
+  dispHistory.textContent = '';
+  updateDisplay();
+}
+
+function deleteCharacter() {
+  if (!state.expr) return;
+  const c = last(state.expr);
+  if (c === '(') state.openParens = Math.max(0, state.openParens - 1);
+  if (c === ')') state.openParens++;
+  state.expr = state.expr.slice(0, -1);
+  state.justEvaluated = false;
+  updateDisplay();
+}
+
+function handleNumber(n) {
+  if (state.justEvaluated) {
+    state.expr = '';
+    state.justEvaluated = false;
+  }
+  // prevent multiple leading zeros
+  if (state.expr === '0' && n === '0') return;
+  if (state.expr === '0' && n !== '.') { state.expr = ''; }
+  appendInput(n);
+}
+
+function handleOperator(op) {
+  const s = state.expr;
+  if (!s && op === '−') { appendInput(op); return; } // allow negative start
+  if (!s) return;
+  const l = last(s);
+  if (isOp(l)) {
+    // replace last op
+    state.expr = s.slice(0, -1) + op;
+    updateDisplay();
+    state.justEvaluated = false;
+    return;
+  }
+  if (l === '(') return; // no op after open paren
+  appendInput(op);
+}
+
+function handleDecimal() {
+  if (state.justEvaluated) { state.expr = '0'; state.justEvaluated = false; }
+  const s = state.expr;
+  // find current number segment
+  const parts = s.split(/[+−×÷()]/);
+  const currentNum = parts[parts.length - 1];
+  if (currentNum.includes('.')) return;
+  if (!s || isOp(last(s)) || last(s) === '(') { appendInput('0'); }
+  appendInput('.');
+}
+
+function handlePercent() {
+  const s = state.expr;
+  if (!s) return;
+  // try to parse current number and convert
+  const match = s.match(/(\d+\.?\d*)$/);
+  if (!match) return;
+  const num = parseFloat(match[1]) / 100;
+  state.expr = s.slice(0, s.length - match[0].length) + num;
+  updateDisplay();
+}
+
+function handleToggleSign() {
+  const s = state.expr;
+  if (!s) return;
+  // match trailing number
+  const m = s.match(/(\d+\.?\d*)$/);
+  if (!m) return;
+  const idx = s.lastIndexOf(m[0]);
+  if (idx === 0 || isOp(s[idx - 1]) || s[idx - 1] === '(') {
+    // check if there's a minus before
+    if (idx > 0 && s[idx - 1] === '−') {
+      state.expr = s.slice(0, idx - 1) + m[0];
+    } else {
+      state.expr = s.slice(0, idx) + '−' + m[0];
+    }
+    updateDisplay();
+  }
+}
+
+function handleParen() {
+  const s = state.expr;
+  const l = last(s);
+  if (!s || isOp(l) || l === '(') {
+    appendInput('(');
+    state.openParens++;
+  } else if (state.openParens > 0 && (l === ')' || /\d/.test(l) || l === '.')) {
+    appendInput(')');
+    state.openParens = Math.max(0, state.openParens - 1);
+  } else {
+    appendInput('(');
+    state.openParens++;
+  }
+}
+
+// ─── Expression Evaluator ────────────────────────────────────────
+function safeEval(expr) {
+  // Convert display operators to JS operators
+  let e = expr
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/−/g, '-');
+
+  // close unclosed parens
+  const opens = (e.match(/\(/g) || []).length - (e.match(/\)/g) || []).length;
+  if (opens > 0) e += ')'.repeat(opens);
+
+  // reject invalid patterns
+  if (/[+\-*/]{2,}/.test(e.replace(/\*\*/g,'__'))) throw new Error('INVALID EXPRESSION');
+  if (/^[*/]/.test(e.trim())) throw new Error('INVALID EXPRESSION');
+  if (!e.trim()) throw new Error('EMPTY EXPRESSION');
+  if (/\/0(?!\.)/.test(e)) throw new Error('DIVISION BY ZERO');
+
+  // Use Function constructor (safer than eval, no scope access)
+  try {
+    // eslint-disable-next-line no-new-func
+    const result = new Function('"use strict"; return (' + e + ')')();
+    if (!isFinite(result)) throw new Error('DIVISION BY ZERO');
+    if (isNaN(result)) throw new Error('INVALID EXPRESSION');
+    return result;
+  } catch (err) {
+    if (err.message.includes('DIVISION') || err.message.includes('INVALID') || err.message.includes('EMPTY')) throw err;
+    throw new Error('SYNTAX ERROR');
+  }
+}
+
+function formatResult(n) {
+  // Handle floating point display
+  if (Math.abs(n) > 1e12) return n.toExponential(4);
+  const s = parseFloat(n.toPrecision(12)).toString();
+  return s;
+}
+
+function calculateResult() {
+  const s = state.expr;
+  if (!s) { showError('EMPTY'); return; }
+  try {
+    const result = safeEval(s);
+    const formatted = formatResult(result);
+    dispHistory.textContent = s + ' =';
+    state.expr = formatted;
+    state.justEvaluated = true;
+    state.openParens = 0;
+    updateDisplay();
+    saveHistory(s, formatted);
+  } catch (err) {
+    const msg = err.message || 'ERROR';
+    showError(msg);
+    state.justEvaluated = false;
+  }
+}
+
+// ─── Scientific ──────────────────────────────────────────────────
+function handleSci(type) {
+  const s = state.expr;
+  let n = parseFloat(s);
+  if (isNaN(n) && s) {
+    try { n = safeEval(s); } catch(e) { showError('INVALID'); return; }
+  }
+  let result;
+  switch(type) {
+    case 'sqrt':
+      if (n < 0) { showError('DOMAIN ERROR'); return; }
+      result = Math.sqrt(n); break;
+    case 'sq':    result = Math.pow(n, 2); break;
+    case 'cube':  result = Math.pow(n, 3); break;
+    case 'inv':
+      if (n === 0) { showError('DIVISION BY ZERO'); return; }
+      result = 1 / n; break;
+    case 'sin':   result = Math.sin(n * Math.PI / 180); break;
+    case 'cos':   result = Math.cos(n * Math.PI / 180); break;
+    case 'tan':
+      if (Math.abs(Math.cos(n * Math.PI / 180)) < 1e-10) { showError('UNDEFINED'); return; }
+      result = Math.tan(n * Math.PI / 180); break;
+    case 'log':
+      if (n <= 0) { showError('DOMAIN ERROR'); return; }
+      result = Math.log10(n); break;
+    default: return;
+  }
+  const formatted = formatResult(result);
+  dispHistory.textContent = `${type}(${s}) =`;
+  state.expr = formatted;
+  state.justEvaluated = true;
+  updateDisplay();
+  saveHistory(`${type}(${s})`, formatted);
+}
+
+// ─── History ─────────────────────────────────────────────────────
+function saveHistory(expr, result) {
+  state.history.unshift({ expr, result, time: Date.now() });
+  if (state.history.length > 50) state.history.pop();
+  localStorage.setItem('calc_history', JSON.stringify(state.history));
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!state.history.length) {
+    histList.innerHTML = '<div class="history-empty">NO HISTORY</div>';
+    return;
+  }
+  histList.innerHTML = state.history.slice(0, 20).map((h, i) => `
+    <div class="history-item" data-idx="${i}" role="button" tabindex="0" aria-label="Use result ${h.result}">
+      <div class="h-expr">${h.expr}</div>
+      <div class="h-result">${h.result}</div>
+    </div>
+  `).join('');
+  histList.querySelectorAll('.history-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx);
+      state.expr = state.history[idx].result;
+      state.justEvaluated = true;
+      updateDisplay();
+    });
+    el.addEventListener('keydown', e => { if(e.key === 'Enter') el.click(); });
+  });
+}
+
+document.getElementById('histClear').addEventListener('click', () => {
+  state.history = [];
+  localStorage.removeItem('calc_history');
+  renderHistory();
+});
+
+// ─── Memory ──────────────────────────────────────────────────────
+function updateMemBtn() {
+  [memMC, memMR, memMplus, memMminus].forEach(b => b.classList.remove('has-value'));
+  if (state.memory !== 0) {
+    memMR.classList.add('has-value');
+    memMC.classList.add('has-value');
+  }
+}
+
+memMC.addEventListener('click', () => {
+  state.memory = 0;
+  localStorage.removeItem('calc_memory');
+  updateMemBtn();
+});
+memMR.addEventListener('click', () => {
+  if (state.memory === 0 && !memMR.classList.contains('has-value')) return;
+  state.expr = formatResult(state.memory);
+  state.justEvaluated = true;
+  updateDisplay();
+});
+memMplus.addEventListener('click', () => {
+  try {
+    const n = safeEval(state.expr || '0');
+    state.memory += n;
+    localStorage.setItem('calc_memory', state.memory);
+    updateMemBtn();
+  } catch(e) { showError('INVALID'); }
+});
+memMminus.addEventListener('click', () => {
+  try {
+    const n = safeEval(state.expr || '0');
+    state.memory -= n;
+    localStorage.setItem('calc_memory', state.memory);
+    updateMemBtn();
+  } catch(e) { showError('INVALID'); }
+});
+
+// ─── Theme ───────────────────────────────────────────────────────
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t === 'light' ? 'light' : '';
+  state.theme = t;
+  localStorage.setItem('calc_theme', t);
+  btnTheme.classList.toggle('active', t === 'light');
+}
+
+btnTheme.addEventListener('click', () => {
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+});
+
+// ─── Panel Toggles ───────────────────────────────────────────────
+btnSci.addEventListener('click', () => {
+  state.sciOpen = !state.sciOpen;
+  sciPanel.classList.toggle('open', state.sciOpen);
+  btnSci.classList.toggle('active', state.sciOpen);
+});
+
+btnHist.addEventListener('click', () => {
+  state.histOpen = !state.histOpen;
+  historyPanel.classList.toggle('open', state.histOpen);
+  historyPanel.setAttribute('aria-expanded', state.histOpen);
+  btnHist.classList.toggle('active', state.histOpen);
+});
+
+// ─── Button Click Handling ───────────────────────────────────────
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  flashBtn(btn);
+  const action = btn.dataset.action;
+  const val    = btn.dataset.val;
+
+  switch(action) {
+    case 'num':     handleNumber(val); break;
+    case 'op':      handleOperator(val); break;
+    case 'decimal': handleDecimal(); break;
+    case 'percent': handlePercent(); break;
+    case 'toggle':  handleToggleSign(); break;
+    case 'paren':   handleParen(); break;
+    case 'clear':   clearDisplay(); break;
+    case 'delete':  deleteCharacter(); break;
+    case 'equals':  calculateResult(); break;
+  }
+});
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-sci]');
+  if (!btn) return;
+  flashBtn(btn);
+  handleSci(btn.dataset.sci);
+});
+
+function flashBtn(btn) {
+  btn.classList.add('pressed');
+  setTimeout(() => btn.classList.remove('pressed'), 120);
+}
+
+// ─── Keyboard Support ────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+  const key = e.key;
+  let matched = true;
+
+  if      (/^[0-9]$/.test(key))  { handleNumber(key); highlightKey(key); }
+  else if (key === '+')            { handleOperator('+'); highlightKey('+'); }
+  else if (key === '-')            { handleOperator('−'); highlightKey('-'); }
+  else if (key === '*')            { handleOperator('×'); highlightKey('*'); }
+  else if (key === '/')            { handleOperator('÷'); highlightKey('/'); e.preventDefault(); }
+  else if (key === '.')            { handleDecimal(); highlightKey('.'); }
+  else if (key === '%')            { handlePercent(); highlightKey('%'); }
+  else if (key === 'Enter' || key === '=') { calculateResult(); highlightKey('enter'); e.preventDefault(); }
+  else if (key === 'Backspace')    { deleteCharacter(); highlightKey('backspace'); }
+  else if (key === 'Escape')       { clearDisplay(); highlightKey('escape'); }
+  else if (key === '(' || key === ')') { handleParen(); highlightKey(key); }
+  else matched = false;
+
+  if (matched) e.preventDefault();
+});
+
+function highlightKey(k) {
+  const map = {
+    '+': '[data-val="+"]', '-': '[data-val="−"]',
+    '*': '[data-val="×"]', '/': '[data-val="÷"]',
+    '.': '[data-action="decimal"]', '%': '[data-action="percent"]',
+    'enter': '[data-action="equals"]', 'backspace': '[data-action="delete"]',
+    'escape': '[data-action="clear"]',
+  };
+  if (/^[0-9]$/.test(k)) {
+    const btn = document.querySelector(`[data-val="${k}"]`);
+    if (btn) flashBtn(btn);
+    return;
+  }
+  const sel = map[k.toLowerCase()];
+  if (sel) {
+    const btn = document.querySelector(sel);
+    if (btn) flashBtn(btn);
+  }
+}
+</script>
+</body>
+</html>
